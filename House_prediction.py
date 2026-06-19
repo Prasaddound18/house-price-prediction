@@ -256,34 +256,58 @@ else:
 # 🧠 STEP 7: FEATURE IMPORTANCE
 # ============================================
 
-print("\n" + "="*70)
-print("🧠 FEATURE IMPORTANCE ANALYSIS")
-print("="*70)
-
 if best_name == "Random Forest":
-    cat_features = best_rf.named_steps['preprocessor'].transformers_[1][2]
-    feature_names = numeric_features + list(cat_features)
-    
+
+    # Get feature importances
     importances = best_rf.named_steps['regressor'].feature_importances_
+
+    # Get encoded location names
+    encoder = best_rf.named_steps['preprocessor'].named_transformers_['cat']
+
+    encoded_features = encoder.get_feature_names_out(categorical_features)
+
+    # Combine all feature names
+    feature_names = numeric_features + list(encoded_features)
+
+    # Safety check
+    min_len = min(len(feature_names), len(importances))
+
     feat_imp = pd.DataFrame({
-        'Feature': feature_names,
-        'Importance': importances * 100
-    }).sort_values('Importance', ascending=False)
-    
+        'Feature': feature_names[:min_len],
+        'Importance': importances[:min_len] * 100
+    })
+
+    feat_imp = feat_imp.sort_values(
+        by='Importance',
+        ascending=False
+    )
+
     print("\n🔑 TOP 10 IMPORTANT FEATURES:")
     print(feat_imp.head(10).to_string(index=False))
-    
+
     # Plot
     plt.figure(figsize=(10, 6))
-    plt.barh(feat_imp.head(10)['Feature'], feat_imp.head(10)['Importance'], color='teal')
+
+    plt.barh(
+        feat_imp.head(10)['Feature'],
+        feat_imp.head(10)['Importance']
+    )
+
     plt.xlabel('Importance (%)')
     plt.title('Top 10 Feature Importance')
-    plt.gca().invert_yaxis()
-    plt.tight_layout()
-    plt.savefig('feature_importance.png', dpi=300)
-    plt.show()
-    print("\n✅ Feature importance plot saved as 'feature_importance.png'")
 
+    plt.gca().invert_yaxis()
+
+    plt.tight_layout()
+
+    plt.savefig(
+        'feature_importance.png',
+        dpi=300
+    )
+
+    plt.show()
+
+    print("\n✅ Feature importance plot saved as 'feature_importance.png'")
 # ============================================
 # 📊 STEP 8: PREDICTIONS VISUALIZATION
 # ============================================
@@ -321,18 +345,38 @@ print("🏠 SAMPLE PROPERTY PREDICTIONS")
 print("="*70)
 
 test_properties = [
-    {'area': 1200, 'bedrooms': 2, 'location': 'Mumbai', 'age': 5,
-     'floors': 1, 'metro': 2, 'floor_num': 8, 'total_floors': 15, 'parking': 1, 'furnished': 2},
-    {'area': 2500, 'bedrooms': 4, 'location': 'Bangalore', 'age': 3,
-     'floors': 2, 'metro': 1, 'floor_num': 1, 'total_floors': 2, 'parking': 1, 'furnished': 1},
-]
+    {
+        'area_sqft': 1200,
+        'bedrooms': 2,
+        'location': 'Mumbai',
+        'age_years': 5,
+        'floors': 1,
+        'proximity_to_metro': 2,
+        'floor_number': 8,
+        'total_floors': 15,
+        'parking': 1,
+        'furnished': 2
+    },
 
+    {
+        'area_sqft': 2500,
+        'bedrooms': 4,
+        'location': 'Bangalore',
+        'age_years': 3,
+        'floors': 2,
+        'proximity_to_metro': 1,
+        'floor_number': 1,
+        'total_floors': 2,
+        'parking': 1,
+        'furnished': 1
+    }
+]
 for i, prop in enumerate(test_properties, 1):
     input_df = pd.DataFrame([prop])
     price_lr = lr_pipeline.predict(input_df)[0]
     price_rf = best_rf.predict(input_df)[0]
     
-    print(f"\n🏡 Property #{i}: {prop['bedrooms']}BHK, {prop['area']} sqft, {prop['location']}")
+    print(f"\n🏡 Property #{i}: {prop['bedrooms']}BHK, {prop['area_sqft']} sqft, {prop['location']}")
     print(f"   💰 Linear Regression: ₹{price_lr:,.2f} (₹{price_lr/1000000:.2f} Cr)")
     print(f"   💰 Random Forest:     ₹{price_rf:,.2f} (₹{price_rf/1000000:.2f} Cr)")
 
